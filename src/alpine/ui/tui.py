@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 
 from rich import box
+from rich.align import Align
 from rich.console import Console, Group
 from rich.panel import Panel
 from rich.rule import Rule
@@ -72,6 +73,47 @@ class TUI:
     def stream_assistant_delta(self, content: str):
         self.console.print(content, end="", markup=False)
 
+    def print_welcome(self, title: str, lines: list[str]) -> None:
+        logo = Text(
+            " █████╗ ██╗     ██████╗ ██╗███╗   ██╗███████╗\n"
+            "██╔══██╗██║     ██╔══██╗██║████╗  ██║██╔════╝\n"
+            "███████║██║     ██████╔╝██║██╔██╗ ██║█████╗  \n"
+            "██╔══██║██║     ██╔═══╝ ██║██║╚██╗██║██╔══╝  \n"
+            "██║  ██║███████╗██║     ██║██║ ╚████║███████╗\n"
+            "╚═╝  ╚═╝╚══════╝╚═╝     ╚═╝╚═╝  ╚═══╝╚══════╝",
+            style="bold bright_cyan",
+            justify="left",
+        )
+
+        subtitle = Text(
+            "━━━━━━━━━━  A L P I N E  ━━━━━━━━━━",
+            style="bold bright_green",
+            justify="left",
+        )
+
+        content = Text()
+        for line in lines:
+            content.append("  ❯ ", style="bold bright_green")
+            content.append(line + "\n", style="white")
+
+        self.console.print()
+        self.console.print(
+            Panel(
+                Group(
+                    Align.left(logo),
+                    Align.left(subtitle),
+                    Text(""),
+                    content,
+                ),
+                title=f"[bold bright_white] {title} [/]",
+                title_align="left",
+                border_style="bright_cyan",
+                box=box.DOUBLE,
+                padding=(1, 2),
+            )
+        )
+        self.console.print()
+
     def _ordered_args(self, tool_name: str, args: dict[str, Any]) -> list[tuple]:
         _PREFERRED_ORDER = {
             "read_file": ["path", "offset", "limit"],
@@ -129,7 +171,9 @@ class TUI:
             if display_args
             else Text("(no args)", style="muted"),
             title=title,
+            title_align="left",
             subtitle=Text("running", style="muted"),
+            subtitle_align="left",
             border_style=border_style,
             box=box.ROUNDED,
             padding=(1, 2),
@@ -139,7 +183,7 @@ class TUI:
         self.console.print(panel)
 
     def extract_read_file_content(self, text: str) -> tuple[int, str] | None:
-        '''
+        """
         When a text is being truncated it adds
         ... [truncated] at the end of the agent output
         which will cause an error in the func
@@ -148,7 +192,7 @@ class TUI:
 
         TODO: Fix this error either by handling it here or
         in the read_file.py by not adding ... [truncated]
-        '''
+        """
         body = text
         header_match = re.match(r"^Showing lines (\d+)-(\d+) of (\d+)\n\n", text)
         if header_match:
