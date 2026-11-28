@@ -12,7 +12,7 @@ from alpine.client.response import StreamEvent, TextDelta, TokenUsage, StreamEve
 load_dotenv()
 
 class LLMClient:
-    def __init__(self) -> None: 
+    def __init__(self) -> None:
         self._client: AsyncOpenAI | None = None
         self._max_retries: int = 3
 
@@ -54,7 +54,7 @@ class LLMClient:
             stream: bool = True
             ) -> AsyncGenerator[StreamEvent, None]:
 
-        client = self.get_client() 
+        client = self.get_client()
         kwargs = {
                 "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
                 "messages": messages,
@@ -107,7 +107,7 @@ class LLMClient:
         usage: TokenUsage | None = None
         finish_reason: str | None = None
         tool_calls: dict[int, dict[str, Any]] = {}
-        
+
         async for chunk in response:
             if hasattr(chunk, "usage") and chunk.usage:
                 usage = TokenUsage(
@@ -116,7 +116,7 @@ class LLMClient:
                         total_tokens=chunk.usage.total_tokens,
                         cached_tokens=chunk.usage.prompt_tokens_details.cached_tokens,
                         )
-            
+
             if not chunk.choices:
                 continue
 
@@ -132,7 +132,7 @@ class LLMClient:
                         text_delta=TextDelta(delta.content),
                         )
 
-            
+
             if delta.tool_calls:
                 for tool_call_delta in delta.tool_calls:
                     idx = tool_call_delta.index
@@ -213,8 +213,8 @@ class LLMClient:
             text_delta = TextDelta(content=message.content)
 
         tool_calls: list[ToolCall] = []
-        if message.tool_call:
-            for tc in message.tool_call:
+        if message.tool_calls:
+            for tc in message.tool_calls:
                 tool_calls.append(ToolCall(
                     call_id=tc.id,
                     name=tc.function.name,

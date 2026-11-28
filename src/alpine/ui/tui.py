@@ -1,7 +1,18 @@
-from rich.console import Console
-from rich.theme import Theme
+import re
+from pathlib import Path
+from typing import Any
+
+from rich import box
+from rich.console import Console, Group
+from rich.panel import Panel
 from rich.rule import Rule
+from rich.syntax import Syntax
+from rich.table import Table
 from rich.text import Text
+from rich.theme import Theme
+
+from alpine.utils.paths import display_path_rel_to_cwd
+from alpine.utils.text import truncate_text
 
 AGENT_THEME = Theme(
     {
@@ -32,6 +43,7 @@ AGENT_THEME = Theme(
 
 _console: Console | None = None
 
+
 def get_console() -> Console:
     global _console
     if _console is None:
@@ -39,10 +51,13 @@ def get_console() -> Console:
 
     return _console
 
+
 class TUI:
     def __init__(self, console: Console | None = None) -> None:
         self.console = console or get_console()
         self._assitant_stream_open = False
+        self._tool_args_by_call_id: dict[str, dict[str, Any]] = {}
+        self.cwd = Path.cwd()
 
     def begin_assistant(self) -> None:
         self.console.print()
@@ -56,3 +71,220 @@ class TUI:
 
     def stream_assistant_delta(self, content: str):
         self.console.print(content, end="", markup=False)
+
+    def _ordered_args(self, tool_name: str, args: dict[str, Any]) -> list[tuple]:
+        _PREFERRED_ORDER = {
+            "read_file": ["path", "offset", "limit"],
+        }
+
+        preferred = _PREFERRED_ORDER.get(tool_name, [])
+        ordered: list[tuple[str, Any]] = []
+        seen = set()
+
+        for key in preferred:
+            if key in args:
+                ordered.append((key, args[key]))
+                seen.add(key)
+
+        remaining_keys = set(args.keys() - seen)
+        ordered.extend((key, args[key]) for key in remaining_keys)
+
+        return ordered
+
+    def _render_args_table(self, tool_name: str, args: dict[str, Any]) -> Table:
+        table = Table.grid(padding=(0, 1))
+        table.add_column(style="muted", justify="right", no_wrap=True)
+        table.add_column(style="code", overflow="fold")
+
+        for key, value in self._ordered_args(tool_name, args):
+            table.add_row(key, value)
+
+        return table
+
+    def tool_call_start(
+        self,
+        call_id: str,
+        name: str,
+        tool_kind: str,
+        arguments: dict[str, Any],
+    ) -> None:
+        self._tool_args_by_call_id[call_id] = arguments
+        border_style = f"tool.{tool_kind}" if tool_kind else "tool"
+
+        title = Text.assemble(
+            ("-> ", "muted"),
+            (name, "tool"),
+            ("  ", "muted"),
+            (f"#{call_id[:8]}", "muted"),
+        )
+
+        display_args = dict(arguments)
+        for key in ("path", "cwd"):
+            val = display_args.get(key)
+            if isinstance(val, str) and self.cwd:
+                display_args[key] = str(display_path_rel_to_cwd(val, self.cwd))
+
+        panel = Panel(
+            self._render_args_table(name, display_args)
+            if display_args
+            else Text("(no args)", style="muted"),
+            title=title,
+            subtitle=Text("running", style="muted"),
+            border_style=border_style,
+            box=box.ROUNDED,
+            padding=(1, 2),
+        )
+
+        self.console.print()
+        self.console.print(panel)
+
+    def extract_read_file_content(self, text: str) -> tuple[int, str] | None:
+        '''
+        When a text is being truncated it adds
+        ... [truncated] at the end of the agent output
+        which will cause an error in the func
+        because it doesn't follow the regex of
+        int|code
+
+        TODO: Fix this error either by handling it here or
+        in the read_file.py by not adding ... [truncated]
+        '''
+        body = text
+        header_match = re.match(r"^Showing lines (\d+)-(\d+) of (\d+)\n\n", text)
+        if header_match:
+            body = text[header_match.end() :]
+
+        text_lines: list[str] = []
+        start_line: int | None = None
+
+        for line in body.splitlines():
+            m = re.match(r"^\s*(\d+)\|(.*)$", line)
+            if not m:
+                return None
+
+            line_no = int(m.group(1))
+            if start_line is None:
+                start_line = line_no
+            text_lines.append(m.group(2))
+
+        if start_line is None:
+            return None
+
+        return start_line, "\n".join(text_lines)
+
+    def _guess_language(self, path: str | None) -> str:
+        if not path:
+            return "text"
+        suffix = Path(path).suffix.lower()
+        return {
+            ".py": "python",
+            ".js": "javascript",
+            ".jsx": "jsx",
+            ".ts": "typescript",
+            ".tsx": "tsx",
+            ".json": "json",
+            ".toml": "toml",
+            ".yaml": "yaml",
+            ".yml": "yaml",
+            ".md": "markdown",
+            ".sh": "bash",
+            ".bash": "bash",
+            ".zsh": "bash",
+            ".rs": "rust",
+            ".go": "go",
+            ".java": "java",
+            ".kt": "kotlin",
+            ".swift": "swift",
+            ".c": "c",
+            ".h": "c",
+            ".cpp": "cpp",
+            ".hpp": "cpp",
+            ".css": "css",
+            ".html": "html",
+            ".xml": "xml",
+            ".sql": "sql",
+        }.get(suffix, "text")
+
+    def tool_call_complete(
+        self,
+        call_id: str,
+        name: str,
+        tool_kind: str,
+        success: bool,
+        output: str,
+        error: str | None,
+        metadata: dict[str, Any] | None,
+        truncated: bool,
+    ) -> None:
+        border_style = f"tool.{tool_kind}" if tool_kind else "tool"
+        status_icon = "" if success else "X"
+        status_style = "success" if success else "error"
+
+        title = Text.assemble(
+            (f"{status_icon}", f"{status_style}"),
+            (name, "tool"),
+            ("  ", "muted"),
+            (f"#{call_id[:8]}", "muted"),
+        )
+
+        primary_path = None
+        blocks = []
+        if isinstance(metadata, dict) and isinstance(metadata.get("path"), str):
+            primary_path = metadata.get("path")
+
+        if name == "read_file" and success:
+            if primary_path:
+                start_line, text_lines = self.extract_read_file_content(output)
+
+                shown_start = metadata.get("shown_start")
+                shown_end = metadata.get("shown_end")
+                total_line = metadata.get("total_lines")
+                pl = self._guess_language(primary_path)
+
+                header_parts = [display_path_rel_to_cwd(primary_path, self.cwd)]
+                header_parts.append(" @ ")
+
+                if shown_start and shown_end and total_line:
+                    header_parts.append(
+                        f"lines {shown_start}-{shown_end} of {total_line}"
+                    )
+
+                header = "".join(header_parts)
+                blocks.append(Text(header, style="muted"))
+                blocks.append(
+                    Syntax(
+                        text_lines,
+                        pl,
+                        theme="monokai",
+                        line_numbers=True,
+                        start_line=start_line,
+                        word_wrap=True,
+                    )
+                )
+            else:
+                output_text = truncate_text(output, "", 240)
+                blocks.append(
+                    Syntax(
+                        output_text,
+                        "text",
+                        theme="monokai",
+                        word_wrap=False,
+                    )
+                )
+
+        if truncated:
+            blocks.append(Text("note: tool output was truncated", style="warning"))
+
+        panel = Panel(
+            Group(*blocks),
+            title=title,
+            title_align="left",
+            subtitle=Text("done" if success else "failed", style=status_style),
+            subtitle_align="left",
+            border_style=border_style,
+            box=box.ROUNDED,
+            padding=(1, 2),
+        )
+
+        self.console.print()
+        self.console.print(panel)

@@ -15,3 +15,17 @@ def is_binary_file(path: str | Path) -> bool:
             return b"\x00" in chunk
     except (OSError, IOError):
         return False
+
+def display_path_rel_to_cwd(path: str, cwd: Path) -> str:
+    try:
+        p = Path(path)
+    except Exception:
+        return path
+
+    if cwd:
+        try:
+            return str(p.relative_to(cwd))
+        except ValueError:
+            pass
+
+    return str(p)
