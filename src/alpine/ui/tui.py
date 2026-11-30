@@ -2,6 +2,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from alpine.config.loader import Config
 from rich import box
 from rich.align import Align
 from rich.console import Console, Group
@@ -54,11 +55,12 @@ def get_console() -> Console:
 
 
 class TUI:
-    def __init__(self, console: Console | None = None) -> None:
+    def __init__(self, config: Config, console: Console | None = None) -> None:
         self.console = console or get_console()
         self._assitant_stream_open = False
         self._tool_args_by_call_id: dict[str, dict[str, Any]] = {}
-        self.cwd = Path.cwd()
+        self.config = config
+        self.cwd = self.config.cwd
 
     def begin_assistant(self) -> None:
         self.console.print()

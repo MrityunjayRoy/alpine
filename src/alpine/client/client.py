@@ -1,27 +1,36 @@
-from openai import APIConnectionError, AsyncOpenAI, RateLimitError
-from typing import Any
-from collections.abc import AsyncGenerator
-
 import asyncio
-import os
+from collections.abc import AsyncGenerator
+from typing import Any
+
 from dotenv import load_dotenv
+from openai import APIConnectionError, AsyncOpenAI, RateLimitError
 
-from alpine.client.response import StreamEvent, TextDelta, TokenUsage, StreamEventType, ToolCall, ToolCallDelta, parse_tool_call_arguments
-
+from alpine.client.response import (
+    StreamEvent,
+    StreamEventType,
+    TextDelta,
+    TokenUsage,
+    ToolCall,
+    ToolCallDelta,
+    parse_tool_call_arguments,
+)
+from alpine.config.config import Config
 
 load_dotenv()
 
+
 class LLMClient:
-    def __init__(self) -> None:
+    def __init__(self, config: Config) -> None:
         self._client: AsyncOpenAI | None = None
         self._max_retries: int = 3
+        self.config = config
 
     def get_client(self) -> AsyncOpenAI:
         if self._client is None:
             self._client = AsyncOpenAI(
-                        base_url="https://openrouter.ai/api/v1/",
-                        api_key=os.getenv("CLIENT_API_KEY")
-                    )
+                base_url=self.config.base_url,
+                api_key=self.config.api_key,
+            )
         return self._client
 
     async def close(self) -> None:
@@ -31,38 +40,39 @@ class LLMClient:
 
     def _build_tools(self, tools: list[dict[str, Any]]):
         return [
-                {
-                    "type": "function",
-                    "function": {
-                        "name": tool['name'],
-                        "description": tool.get("description", ""),
-                        "parameters": tool.get(
-                            "parameters",
-                            {
-                                "type": "object",
-                                "properties": {},
-                            },
-                        ),
-                    },
-                } for tool in tools
-                ]
+            {
+                "type": "function",
+                "function": {
+                    "name": tool["name"],
+                    "description": tool.get("description", ""),
+                    "parameters": tool.get(
+                        "parameters",
+                        {
+                            "type": "object",
+                            "properties": {},
+                        },
+                    ),
+                },
+            }
+            for tool in tools
+        ]
 
     async def chat_Completion(
-            self,
-            messages: list[dict[str, Any]],
-            tools: list[dict[str, Any]] | None = None,
-            stream: bool = True
-            ) -> AsyncGenerator[StreamEvent, None]:
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+        stream: bool = True,
+    ) -> AsyncGenerator[StreamEvent, None]:
 
         client = self.get_client()
         kwargs = {
-                "model": "nvidia/nemotron-3-ultra-550b-a55b:free",
-                "messages": messages,
-                "stream": stream,
-                }
+            "model": self.config.model_name,
+            "messages": messages,
+            "stream": stream,
+        }
 
         if tools:
-            kwargs['tools'] = self._build_tools(tools)
+            kwargs["tools"] = self._build_tools(tools)
 
         for attempt in range(self._max_retries + 1):
             try:
@@ -80,9 +90,8 @@ class LLMClient:
                     await asyncio.sleep(wait_time)
                 else:
                     yield StreamEvent(
-                            type=StreamEventType.ERROR,
-                            error = "Rate limit exceeded!!"
-                            )
+                        type=StreamEventType.ERROR, error="Rate limit exceeded!!"
+                    )
 
                     return
             except APIConnectionError as e:
@@ -91,17 +100,16 @@ class LLMClient:
                     await asyncio.sleep(wait_time)
                 else:
                     yield StreamEvent(
-                            type=StreamEventType.ERROR,
-                            error = "Error connecting to API"
-                            )
+                        type=StreamEventType.ERROR, error="Error connecting to API"
+                    )
 
                     return
 
     async def _stream_response(
-            self,
-            client: AsyncOpenAI,
-            kwargs: dict[str, Any],
-            ) -> AsyncGenerator[StreamEvent, None]:
+        self,
+        client: AsyncOpenAI,
+        kwargs: dict[str, Any],
+    ) -> AsyncGenerator[StreamEvent, None]:
         response = await client.chat.completions.create(**kwargs)
 
         usage: TokenUsage | None = None
@@ -111,11 +119,11 @@ class LLMClient:
         async for chunk in response:
             if hasattr(chunk, "usage") and chunk.usage:
                 usage = TokenUsage(
-                        prompt_tokens=chunk.usage.prompt_tokens,
-                        completion_tokens=chunk.usage.completion_tokens,
-                        total_tokens=chunk.usage.total_tokens,
-                        cached_tokens=chunk.usage.prompt_tokens_details.cached_tokens,
-                        )
+                    prompt_tokens=chunk.usage.prompt_tokens,
+                    completion_tokens=chunk.usage.completion_tokens,
+                    total_tokens=chunk.usage.total_tokens,
+                    cached_tokens=chunk.usage.prompt_tokens_details.cached_tokens,
+                )
 
             if not chunk.choices:
                 continue
@@ -128,10 +136,9 @@ class LLMClient:
 
             if delta.content:
                 yield StreamEvent(
-                        type=StreamEventType.TEXT_DELTA,
-                        text_delta=TextDelta(delta.content),
-                        )
-
+                    type=StreamEventType.TEXT_DELTA,
+                    text_delta=TextDelta(delta.content),
+                )
 
             if delta.tool_calls:
                 for tool_call_delta in delta.tool_calls:
@@ -186,24 +193,21 @@ class LLMClient:
                 tool_call=ToolCall(
                     call_id=tc["id"],
                     name=tc["name"],
-                    arguments=parse_tool_call_arguments(
-                        tc["arguments"]
-                    ),
+                    arguments=parse_tool_call_arguments(tc["arguments"]),
                 ),
             )
 
-
         yield StreamEvent(
-                type=StreamEventType.MESSAGE_COMPLETE,
-                finish_reason=finish_reason,
-                usage=usage,
-                )
+            type=StreamEventType.MESSAGE_COMPLETE,
+            finish_reason=finish_reason,
+            usage=usage,
+        )
 
     async def _non_stream_response(
-            self,
-            client: AsyncOpenAI,
-            kwargs: dict[str, Any],
-            ) -> StreamEvent:
+        self,
+        client: AsyncOpenAI,
+        kwargs: dict[str, Any],
+    ) -> StreamEvent:
         response = await client.chat.completions.create(**kwargs)
         choices = response.choices[0]
         message = choices.message
@@ -215,26 +219,27 @@ class LLMClient:
         tool_calls: list[ToolCall] = []
         if message.tool_calls:
             for tc in message.tool_calls:
-                tool_calls.append(ToolCall(
-                    call_id=tc.id,
-                    name=tc.function.name,
-                    arguments=parse_tool_call_arguments(tc.function.arguments),
+                tool_calls.append(
+                    ToolCall(
+                        call_id=tc.id,
+                        name=tc.function.name,
+                        arguments=parse_tool_call_arguments(tc.function.arguments),
                     )
                 )
 
         usage = None
         if response.usage:
             usage = TokenUsage(
-                    prompt_tokens=response.usage.prompt_tokens,
-                    completion_tokens=response.usage.completion_tokens,
-                    total_tokens=response.usage.total_tokens,
-                    cached_tokens=response.usage.prompt_tokens_details.cached_tokens,
-                    )
+                prompt_tokens=response.usage.prompt_tokens,
+                completion_tokens=response.usage.completion_tokens,
+                total_tokens=response.usage.total_tokens,
+                cached_tokens=response.usage.prompt_tokens_details.cached_tokens,
+            )
 
         return StreamEvent(
-                type=StreamEventType.MESSAGE_COMPLETE,
-                text_delta=text_delta,
-                tool_calls=tool_calls,
-                finish_reason=None,
-                usage=usage
-                )
+            type=StreamEventType.MESSAGE_COMPLETE,
+            text_delta=text_delta,
+            tool_calls=tool_calls,
+            finish_reason=None,
+            usage=usage,
+        )

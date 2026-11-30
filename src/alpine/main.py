@@ -1,22 +1,26 @@
 import asyncio
 import sys
+from pathlib import Path
 
 import click
 
 from alpine.agent.agent import Agent
 from alpine.agent.events import AgentEventType
+from alpine.config.config import Config
+from alpine.config.loader import load_config
 from alpine.ui.tui import TUI, get_console
 
 console = get_console()
 
 
 class CLI:
-    def __init__(self) -> None:
+    def __init__(self, config: Config) -> None:
+        self.config = config
         self.agent: Agent | None = None
-        self.tui = TUI(console)
+        self.tui = TUI(config, console)
 
     async def run_single(self, message: str) -> str | None:
-        async with Agent() as agent:
+        async with Agent(self.config) as agent:
             self.agent = agent
             return await self._process_message(message)
 
@@ -24,12 +28,12 @@ class CLI:
         self.tui.print_welcome(
             "Alpine",
             lines=[
-                f"model: model-ligma",
-                f"cwd: alpine",
+                f"model: {self.config.model_name}",
+                f"cwd: {self.config.cwd}",
                 "commands: /help /config /approval /model /exit",
             ],
         )
-        async with Agent() as agent:
+        async with Agent(self.config) as agent:
             self.agent = agent
 
             while True:
@@ -37,6 +41,9 @@ class CLI:
                     user_input = console.input("[user]>[/user]").strip()
                     if not user_input:
                         continue
+
+                    if user_input == "/exit":
+                        break
 
                     await self._process_message(user_input)
                 except KeyboardInterrupt:
@@ -112,9 +119,27 @@ class CLI:
 
 @click.command()
 @click.argument("prompt", required=False)
-def main(prompt: str | None):
-    cli = CLI()
-    # messages = [{"role":"user", "content": prompt}]
+@click.option(
+    "--cwd",
+    "-c",
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    help="Current working directory",
+)
+def main(prompt: str | None, cwd: Path | None):
+    config: Config
+    try:
+        config = load_config(cwd=cwd)
+    except Exception as e:
+        console.print(f"[error]Configuration error: {e}[/error]")
+
+    errors = config.validate()
+    if errors:
+        for error in errors:
+            console.print(f"[error]{error}[/error]")
+
+        sys.exit(1)
+
+    cli = CLI(config)
     if prompt:
         result = asyncio.run(cli.run_single(prompt))
         if result is None:

@@ -4,14 +4,16 @@ from pathlib import Path
 from alpine.agent.events import AgentEvent, AgentEventType
 from alpine.client.client import LLMClient
 from alpine.client.response import StreamEventType, ToolCall, ToolResultMessage
+from alpine.config.config import Config
 from alpine.context.manager import ContextManager
 from alpine.tools.registry import create_default_registry
 
 
 class Agent:
-    def __init__(self) -> None:
-        self.client = LLMClient()
-        self.context_manager = ContextManager()
+    def __init__(self, config: Config) -> None:
+        self.config = config
+        self.client = LLMClient(config=self.config)
+        self.context_manager = ContextManager(self.config)
         self.tool_registry = create_default_registry()
 
     async def run(self, message: str):
@@ -80,7 +82,7 @@ class Agent:
             result = await self.tool_registry.invoke(
                 name=tool_call.name or "",
                 params=tool_call.arguments,
-                cwd=Path.cwd(),
+                cwd=self.config.cwd,
             )
 
             yield AgentEvent.tool_call_complete(
