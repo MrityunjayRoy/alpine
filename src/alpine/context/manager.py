@@ -1,10 +1,10 @@
+from dataclasses import dataclass, field
 from typing import Any
 
 from alpine.config.config import Config
 from alpine.prompts.system import get_system_prompt
-from dataclasses import dataclass, field
-
 from alpine.utils.text import count_token
+
 
 @dataclass
 class MessageItem:
@@ -15,50 +15,52 @@ class MessageItem:
     token_count: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        result: dict[str, Any] = {'role': self.role}
+        result: dict[str, Any] = {"role": self.role}
 
         if self.tool_call_id:
-            result['tool_call_id'] = self.tool_call_id
+            result["tool_call_id"] = self.tool_call_id
 
         if self.tool_calls:
-            result['tool_call'] = self.tool_calls
+            result["tool_call"] = self.tool_calls
 
         if self.content:
-            result['content'] = self.content
+            result["content"] = self.content
 
         return result
 
-class ContextManager:
 
+class ContextManager:
     def __init__(self, config: Config) -> None:
-        self._system_prompt = get_system_prompt()
+        self._system_prompt = get_system_prompt(config)
         self.config = config
         self._model_name = self.config.model_name
         self._messages: list[MessageItem] = []
 
     def add_user_message(self, content: str) -> None:
         item = MessageItem(
-                role='user',
-                content=content,
-                token_count=count_token(content, self._model_name),
-                )
+            role="user",
+            content=content,
+            token_count=count_token(content, self._model_name),
+        )
         self._messages.append(item)
 
-    def add_agent_message(self, content: str, tool_calls: list[dict[str, Any]] | None = None) -> None:
+    def add_agent_message(
+        self, content: str, tool_calls: list[dict[str, Any]] | None = None
+    ) -> None:
         item = MessageItem(
-                role='assistant',
-                content=content or "",
-                token_count=count_token(content or "", self._model_name),
-                tool_calls=tool_calls or [],
-                )
+            role="assistant",
+            content=content or "",
+            token_count=count_token(content or "", self._model_name),
+            tool_calls=tool_calls or [],
+        )
         self._messages.append(item)
 
     def add_tool_result(self, tool_call_id: str, content: str) -> None:
         item = MessageItem(
-            role='assistant',
+            role="assistant",
             content=content or "",
-            tool_call_id= tool_call_id,
-            token_count=count_token(content or "", self._model_name)
+            tool_call_id=tool_call_id,
+            token_count=count_token(content or "", self._model_name),
         )
         self._messages.append(item)
 
@@ -68,8 +70,8 @@ class ContextManager:
         if self._system_prompt:
             messages.append(
                 {
-                    'role': 'system',
-                    'content': self._system_prompt,
+                    "role": "system",
+                    "content": self._system_prompt,
                 }
             )
 

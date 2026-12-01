@@ -15,7 +15,6 @@ class Config(BaseModel):
     cwd: Path = Field(default_factory=Path.cwd)
 
     max_turns: int = 100
-    max_tool_ouptut_token: int = 50_000
 
     dev_instruction: str | None = None
     user_instruction: str | None = None

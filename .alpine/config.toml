@@ -1,2 +1,2 @@
 [model]
-name = "particle-ai/particle-1:free"
+name = "nvidia/nemotron-3-ultra-550b-a55b:free"

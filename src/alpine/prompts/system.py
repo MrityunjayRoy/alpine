@@ -1,4 +1,7 @@
-def get_system_prompt() -> str:
+from alpine.config.config import Config
+
+
+def get_system_prompt(config: Config) -> str:
     parts = []
 
     # Identity and role
@@ -11,6 +14,12 @@ def get_system_prompt() -> str:
 
     # Operational guidelines
     parts.append(_get_operational_section())
+
+    if config.dev_instruction:
+        parts.append(_get_dev_instructions_section(config.dev_instruction))
+
+    if config.user_instruction:
+        parts.append(_get_user_instructions_section(config.user_instruction))
 
     return "\n\n".join(parts)
 
@@ -141,3 +150,15 @@ If completing the user's task requires writing or modifying files, your code and
 - Do not add inline comments within code unless explicitly requested.
 - Do not use one-letter variable names unless explicitly requested."""
 
+
+def _get_dev_instructions_section(instructions: str) -> str:
+    return f"""# Project Instructions
+        The following instructions were provided by the project maintainers:
+        {instructions}
+        Follow these instructions carefully as they contain important context about this specific project."""
+
+
+def _get_user_instructions_section(instructions: str) -> str:
+    return f"""# User Instructions
+        The user has provided the following custom instructions:
+        {instructions}"""
