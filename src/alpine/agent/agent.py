@@ -1,23 +1,19 @@
 from collections.abc import AsyncGenerator
 
 from alpine.agent.events import AgentEvent, AgentEventType
-from alpine.client.client import LLMClient
+from alpine.agent.session import Session
 from alpine.client.response import StreamEventType, ToolCall, ToolResultMessage
 from alpine.config.config import Config
-from alpine.context.manager import ContextManager
-from alpine.tools.registry import create_default_registry
 
 
 class Agent:
     def __init__(self, config: Config) -> None:
         self.config = config
-        self.client = LLMClient(config=self.config)
-        self.context_manager = ContextManager(self.config)
-        self.tool_registry = create_default_registry()
+        self.session: Session = Session(config)
 
     async def run(self, message: str):
         yield AgentEvent.agent_start(message)
-        self.context_manager.add_user_message(content=message)
+        self.session.context_manager.add_user_message(content=message)
 
         final_response_text: str | None = None
 
@@ -33,16 +29,17 @@ class Agent:
         max_turns = self.config.max_turns
 
         for turn_no in range(max_turns):
+            self.session.increment_turn()
             response_text: str = ""
 
-            tool_schemas = self.tool_registry.get_schemas()
+            tool_schemas = self.session.tool_registry.get_schemas()
 
             tool_calls: list[ToolCall] = []
 
-            async for event in self.client.chat_Completion(
-                    self.context_manager.get_messages(),
-                    tools=tool_schemas if tool_schemas else None,
-                    ):
+            async for event in self.session.client.chat_Completion(
+                self.session.context_manager.get_messages(),
+                tools=tool_schemas if tool_schemas else None,
+            ):
                 if event.type == StreamEventType.TEXT_DELTA:
                     if event.text_delta:
                         content = event.text_delta.content
@@ -52,22 +49,20 @@ class Agent:
                     if event.tool_call:
                         tool_calls.append(event.tool_call)
                 elif event.type == StreamEventType.ERROR:
-                    yield AgentEvent.agent_error(event.error or 'some error occurred')
+                    yield AgentEvent.agent_error(event.error or "some error occurred")
 
-            self.context_manager.add_agent_message(
+            self.session.context_manager.add_agent_message(
                 response_text,
                 [
                     {
-                        'id': tc.call_id,
-                        'type': 'function',
-                        "function": {
-                            "name": tc.name,
-                            "arguments": str(tc.arguments)
-                        },
+                        "id": tc.call_id,
+                        "type": "function",
+                        "function": {"name": tc.name, "arguments": str(tc.arguments)},
                     }
                     for tc in tool_calls
                 ]
-                if tool_calls else None
+                if tool_calls
+                else None,
             )
 
             if response_text:
@@ -84,7 +79,7 @@ class Agent:
                     args=tool_call.arguments,
                 )
 
-                result = await self.tool_registry.invoke(
+                result = await self.session.tool_registry.invoke(
                     name=tool_call.name or "",
                     params=tool_call.arguments,
                     cwd=self.config.cwd,
@@ -100,20 +95,18 @@ class Agent:
                     ToolResultMessage(
                         tool_call.call_id,
                         content=result.to_model_output(),
-                        is_error=not result.success
+                        is_error=not result.success,
                     )
                 )
 
             for tool_result in tool_call_results:
-                self.context_manager.add_tool_result(
-                    tool_result.tool_call_id,
-                    tool_result.content
+                self.session.context_manager.add_tool_result(
+                    tool_result.tool_call_id, tool_result.content
                 )
 
     async def __aenter__(self) -> Agent:
         return self
 
     async def __aexit__(self, exc_t, exc_v, exc_tb) -> None:
-        if self.client:
-            await self.client.close()
-            self.client = None
+        if self.session and self.session.client:
+            await self.session.client.close()
