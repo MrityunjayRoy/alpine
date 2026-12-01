@@ -1,5 +1,4 @@
 from collections.abc import AsyncGenerator
-from pathlib import Path
 
 from alpine.agent.events import AgentEvent, AgentEventType
 from alpine.client.client import LLMClient
@@ -31,79 +30,85 @@ class Agent:
         yield AgentEvent.agent_end(final_response_text)
 
     async def _agentic_loop(self) -> AsyncGenerator[AgentEvent, None]:
-        response_text: str = ""
+        max_turns = self.config.max_turns
 
-        tool_schemas = self.tool_registry.get_schemas()
+        for turn_no in range(max_turns):
+            response_text: str = ""
 
-        tool_calls: list[ToolCall] = []
+            tool_schemas = self.tool_registry.get_schemas()
 
-        async for event in self.client.chat_Completion(
-                self.context_manager.get_messages(),
-                tools=tool_schemas if tool_schemas else None,
-                ):
-            if event.type == StreamEventType.TEXT_DELTA:
-                if event.text_delta:
-                    content = event.text_delta.content
-                    response_text += content
-                    yield AgentEvent.text_delta(content)
-            elif event.type == StreamEventType.TOOL_CALL_COMPLETE:
-                if event.tool_call:
-                    tool_calls.append(event.tool_call)
-            elif event.type == StreamEventType.ERROR:
-                yield AgentEvent.agent_error(event.error or 'some error occurred')
+            tool_calls: list[ToolCall] = []
 
-        self.context_manager.add_agent_message(
-            response_text or None,
-            [
-                {
-                    'id': tc.call_id,
-                    'type': 'function',
-                    "function": {
-                        "name": tc.name,
-                        "arguments": str(tc.arguments)
-                    },
-                }
-                for tc in tool_calls
-            ]
-            if tool_calls else None
-        )
+            async for event in self.client.chat_Completion(
+                    self.context_manager.get_messages(),
+                    tools=tool_schemas if tool_schemas else None,
+                    ):
+                if event.type == StreamEventType.TEXT_DELTA:
+                    if event.text_delta:
+                        content = event.text_delta.content
+                        response_text += content
+                        yield AgentEvent.text_delta(content)
+                elif event.type == StreamEventType.TOOL_CALL_COMPLETE:
+                    if event.tool_call:
+                        tool_calls.append(event.tool_call)
+                elif event.type == StreamEventType.ERROR:
+                    yield AgentEvent.agent_error(event.error or 'some error occurred')
 
-        if response_text:
-            yield AgentEvent.text_complete(content=response_text)
-
-        tool_call_results: list[ToolResultMessage] = []
-        for tool_call in tool_calls:
-            yield AgentEvent.tool_call_start(
-                call_id=tool_call.call_id,
-                name=tool_call.name,
-                args=tool_call.arguments,
+            self.context_manager.add_agent_message(
+                response_text,
+                [
+                    {
+                        'id': tc.call_id,
+                        'type': 'function',
+                        "function": {
+                            "name": tc.name,
+                            "arguments": str(tc.arguments)
+                        },
+                    }
+                    for tc in tool_calls
+                ]
+                if tool_calls else None
             )
 
-            result = await self.tool_registry.invoke(
-                name=tool_call.name or "",
-                params=tool_call.arguments,
-                cwd=self.config.cwd,
-            )
+            if response_text:
+                yield AgentEvent.text_complete(content=response_text)
 
-            yield AgentEvent.tool_call_complete(
-                tool_call.call_id,
-                tool_call.name,
-                result,
-            )
+            if not tool_calls:
+                return
 
-            tool_call_results.append(
-                ToolResultMessage(
-                    tool_call.call_id,
-                    content=result.to_model_output(),
-                    is_error=not result.success
+            tool_call_results: list[ToolResultMessage] = []
+            for tool_call in tool_calls:
+                yield AgentEvent.tool_call_start(
+                    call_id=tool_call.call_id,
+                    name=tool_call.name,
+                    args=tool_call.arguments,
                 )
-            )
 
-        for tool_result in tool_call_results:
-            self.context_manager.add_tool_result(
-                tool_result.tool_call_id,
-                tool_result.content
-            )
+                result = await self.tool_registry.invoke(
+                    name=tool_call.name or "",
+                    params=tool_call.arguments,
+                    cwd=self.config.cwd,
+                )
+
+                yield AgentEvent.tool_call_complete(
+                    tool_call.call_id,
+                    tool_call.name,
+                    result,
+                )
+
+                tool_call_results.append(
+                    ToolResultMessage(
+                        tool_call.call_id,
+                        content=result.to_model_output(),
+                        is_error=not result.success
+                    )
+                )
+
+            for tool_result in tool_call_results:
+                self.context_manager.add_tool_result(
+                    tool_result.tool_call_id,
+                    tool_result.content
+                )
 
     async def __aenter__(self) -> Agent:
         return self
