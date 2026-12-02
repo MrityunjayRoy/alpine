@@ -17,7 +17,7 @@ class AgentEventType(str, Enum):
     TEXT_COMPLETE = "text_complete"
 
     TOOL_CALL_START = "tool_call_start"
-    TOOL_CALL_COMPLETE="tool_call_complete"
+    TOOL_CALL_COMPLETE = "tool_call_complete"
 
 
 @dataclass
@@ -78,7 +78,10 @@ class AgentEvent:
 
     @classmethod
     def tool_call_start(
-        cls, call_id: str | None = None, name: str | None = None, args: dict[str, Any] | None = None
+        cls,
+        call_id: str,
+        name: str,
+        args: dict[str, Any],
     ) -> AgentEvent:
         return cls(
             type=AgentEventType.TOOL_CALL_START,
@@ -92,9 +95,9 @@ class AgentEvent:
     @classmethod
     def tool_call_complete(
         cls,
-        call_id: str | None = None,
-        name: str | None = None,
-        result: ToolResult | None = None,
+        call_id: str,
+        name: str,
+        result: ToolResult,
     ) -> AgentEvent:
         return cls(
             type=AgentEventType.TOOL_CALL_COMPLETE,
@@ -104,6 +107,7 @@ class AgentEvent:
                 "success": result.success,
                 "output": result.output,
                 "metadata": result.metadata,
+                "diff": result.diff.create_diff() if result.diff else None,
                 "truncated": result.truncated,
             },
         )

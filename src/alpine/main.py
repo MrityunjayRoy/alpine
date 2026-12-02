@@ -57,9 +57,9 @@ class CLI:
         tool = self.agent.session.tool_registry.get(tool_name)
         if not tool:
             tool_kind = None
+            return tool_kind
 
         tool_kind = tool.kind.value
-
         return tool_kind
 
     async def _process_message(self, message: str) -> str | None:
@@ -87,12 +87,7 @@ class CLI:
                 console.print(f"\n[error]Error: {error}[/error]")
             elif event.type == AgentEventType.TOOL_CALL_START:
                 tool_name = event.data.get("name", "unknown")
-                tool_kind = None
-                tool = self.agent.session.tool_registry.get(tool_name)
-                if not tool:
-                    tool_kind = None
-
-                tool_kind = tool.kind.value
+                tool_kind = self._get_tool_kind(tool_name)
 
                 self.tui.tool_call_start(
                     event.data.get("call_id", ""),
@@ -112,6 +107,7 @@ class CLI:
                     event.data.get("output", ""),
                     event.data.get("error"),
                     event.data.get("metadata"),
+                    event.data.get("diff"),
                     event.data.get("truncated", False),
                 )
         return final_response

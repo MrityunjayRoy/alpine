@@ -2,7 +2,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-from alpine.config.loader import Config
 from rich import box
 from rich.align import Align
 from rich.console import Console, Group
@@ -13,6 +12,7 @@ from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
 
+from alpine.config.loader import Config
 from alpine.utils.paths import display_path_rel_to_cwd
 from alpine.utils.text import truncate_text
 
@@ -61,6 +61,7 @@ class TUI:
         self._tool_args_by_call_id: dict[str, dict[str, Any]] = {}
         self.config = config
         self.cwd = self.config.cwd
+        self._max_block_token:int = 240
 
     def begin_assistant(self) -> None:
         self.console.print()
@@ -119,6 +120,7 @@ class TUI:
     def _ordered_args(self, tool_name: str, args: dict[str, Any]) -> list[tuple]:
         _PREFERRED_ORDER = {
             "read_file": ["path", "offset", "limit"],
+            "write_file": ["path", "create_directories", "content"],
         }
 
         preferred = _PREFERRED_ORDER.get(tool_name, [])
@@ -141,6 +143,11 @@ class TUI:
         table.add_column(style="code", overflow="fold")
 
         for key, value in self._ordered_args(tool_name, args):
+            if isinstance(value, str):
+                if key in {"content", "old_string", "new_string"}:
+                    line_count = len(value.splitlines()) or 0
+                    byte_count = len(value.encode("utf-8", errors="replace"))
+                    value = f"[{line_count} lines * {byte_count} bytes]"
             table.add_row(key, value)
 
         return table
@@ -260,6 +267,7 @@ class TUI:
         output: str,
         error: str | None,
         metadata: dict[str, Any] | None,
+        diff: str | None,
         truncated: bool,
     ) -> None:
         border_style = f"tool.{tool_kind}" if tool_kind else "tool"
@@ -308,7 +316,7 @@ class TUI:
                     )
                 )
             else:
-                output_text = truncate_text(output, "", 240)
+                output_text = truncate_text(output, model="", max_token=240)
                 blocks.append(
                     Syntax(
                         output_text,
@@ -317,7 +325,12 @@ class TUI:
                         word_wrap=False,
                     )
                 )
-
+        elif name == "write_file" and success and diff:
+            output_line = output.strip() if output.strip() else ''
+            blocks.append(Text(output_line, style='muted'))
+            diff_text = diff
+            diff_display = truncate_text(diff_text, self._max_block_token, self.config.model_name,)
+            blocks.append(Syntax(diff_display, 'diff', theme='monokai'))
         if truncated:
             blocks.append(Text("note: tool output was truncated", style="warning"))
 

@@ -1,2 +1,3 @@
 [model]
-name = "nvidia/nemotron-3-ultra-550b-a55b:free"
+name = "z-ai/glm-5.3-flash"
+temperatue = 0
