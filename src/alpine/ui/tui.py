@@ -118,9 +118,13 @@ class TUI:
         self.console.print()
 
     def _ordered_args(self, tool_name: str, args: dict[str, Any]) -> list[tuple]:
+        """
+        TODO: Convert the preferred order key to an enum.
+        """
         _PREFERRED_ORDER = {
             "read_file": ["path", "offset", "limit"],
             "write_file": ["path", "create_directories", "content"],
+            "edit": ["path", "replace_all", "old_string", "new_string"]
         }
 
         preferred = _PREFERRED_ORDER.get(tool_name, [])
@@ -143,8 +147,7 @@ class TUI:
         table.add_column(style="code", overflow="fold")
 
         for key, value in self._ordered_args(tool_name, args):
-            if isinstance(value, str):
-                if key in {"content", "old_string", "new_string"}:
+            if isinstance(value, str) and key in {"content", "old_string", "new_string"}:
                     line_count = len(value.splitlines()) or 0
                     byte_count = len(value.encode("utf-8", errors="replace"))
                     value = f"[{line_count} lines * {byte_count} bytes]"
@@ -325,12 +328,13 @@ class TUI:
                         word_wrap=False,
                     )
                 )
-        elif name == "write_file" and success and diff:
+        elif name in {"write_file", "edit"} and success and diff:
             output_line = output.strip() if output.strip() else ''
             blocks.append(Text(output_line, style='muted'))
             diff_text = diff
             diff_display = truncate_text(diff_text, self._max_block_token, self.config.model_name,)
             blocks.append(Syntax(diff_display, 'diff', theme='monokai'))
+
         if truncated:
             blocks.append(Text("note: tool output was truncated", style="warning"))
 
