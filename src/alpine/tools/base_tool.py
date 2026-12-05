@@ -111,7 +111,7 @@ class Tool(abc.ABC):
     kind: ToolType = ToolType.READ
 
     def __init__(self, config: Config) -> None:
-       self.config = config
+        self.config = config
 
     @property
     def schema(self) -> dict[str, Any] | type["BaseModel"]:

@@ -114,16 +114,12 @@ class EditFileTool(Tool):
 
         return ToolResult.success_result(
             f"Edited {path}: replaced {replace_count} occurrence(s {diff_msg}",
-            diff = FileDiff(
-                path,
-                old_content,
-                new_content
-            ),
-            metadata = {
+            diff=FileDiff(path, old_content, new_content),
+            metadata={
                 "path": str(path),
                 "replace_count": replace_count,
                 "line_diff": line_diff,
-            }
+            },
         )
 
     def _no_match_error(self, old_string: str, content: str, path: Path) -> ToolResult:

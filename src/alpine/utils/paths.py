@@ -8,13 +8,15 @@ def resolve_path(base: str | Path, path: str | Path):
 
     return Path(base).resolve() / path
 
+
 def is_binary_file(path: str | Path) -> bool:
     try:
-        with open(path, 'rb') as f:
+        with open(path, "rb") as f:
             chunk = f.read(8192)
             return b"\x00" in chunk
-    except (OSError, IOError):
+    except OSError, IOError:
         return False
+
 
 def display_path_rel_to_cwd(path: str, cwd: Path) -> str:
     try:
@@ -29,6 +31,7 @@ def display_path_rel_to_cwd(path: str, cwd: Path) -> str:
             pass
 
     return str(p)
+
 
 def ensure_parent_directory(path: str | Path) -> Path:
     path = Path(path)

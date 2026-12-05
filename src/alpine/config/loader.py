@@ -23,7 +23,7 @@ def get_system_config_path() -> Path:
 
 def _parse_toml(path: Path):
     try:
-        with open(path, 'rb') as f:
+        with open(path, "rb") as f:
             return tomllib.load(f)
     except tomllib.TOMLDecodeError as e:
         raise ConfigError(f"Invalid TOML in {path}: {e}", config_file=str(path)) from e
@@ -32,9 +32,10 @@ def _parse_toml(path: Path):
             f"Failed to read config file {path}: {e}", config_file=str(path)
         ) from e
 
+
 def _get_project_config(cwd: Path) -> Path | None:
     current = cwd.resolve()
-    agent_dir = current / '.alpine'
+    agent_dir = current / ".alpine"
 
     if agent_dir.is_dir():
         config_file = agent_dir / CONFIG_FILE_NAME
@@ -44,6 +45,7 @@ def _get_project_config(cwd: Path) -> Path | None:
 
     return None
 
+
 def _get_agent_md_file(cwd: Path) -> str | None:
     current = cwd.resolve()
 
@@ -51,9 +53,10 @@ def _get_agent_md_file(cwd: Path) -> str | None:
         agent_md_file = current / AGENT_MD_FILE
 
         if agent_md_file.is_file():
-            return agent_md_file.read_text(encoding='utf-8')
+            return agent_md_file.read_text(encoding="utf-8")
 
     return None
+
 
 def _merge_dicts(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
     result = base.copy()
@@ -64,6 +67,7 @@ def _merge_dicts(base: dict[str, Any], override: dict[str, Any]) -> dict[str, An
             result[key] = value
 
     return result
+
 
 # ~/.config/alpine/config.toml
 def load_config(cwd: Path | None) -> Config:
@@ -94,7 +98,7 @@ def load_config(cwd: Path | None) -> Config:
     if "dev_instructions" not in config_dict:
         agent_md_content = _get_agent_md_file(cwd)
         if agent_md_content:
-            config_dict['dev_instructions'] = agent_md_content
+            config_dict["dev_instructions"] = agent_md_content
 
     try:
         config = Config(**config_dict)

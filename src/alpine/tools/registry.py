@@ -8,6 +8,7 @@ from alpine.tools.builtin import get_all_builtin_tools
 
 logger = logging.getLogger(__name__)
 
+
 class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, Tool] = {}
@@ -43,42 +44,43 @@ class ToolRegistry:
     def get_schemas(self) -> list[dict[str, Any]]:
         return [tool.to_openai_schema() for tool in self.get_tools()]
 
-    async def invoke(
-        self,
-        name: str,
-        params: dict[str, Any],
-        cwd: Path
-    ) -> ToolResult:
+    async def invoke(self, name: str, params: dict[str, Any], cwd: Path) -> ToolResult:
         tool = self.get(name)
         if tool is None:
-            return ToolResult.err_result(f"Tool does not exists: {name}", metadata={"tool_name": name})
+            return ToolResult.err_result(
+                f"Tool does not exists: {name}", metadata={"tool_name": name}
+            )
 
         validation_errs = tool.validate_params(params)
         if validation_errs:
             return ToolResult.err_result(
-                    f"Invalid parameters: {'; '.join(validation_errs)}",
-                    metadata={
-                        'tool_name': name,
-                        "validation_errors": validation_errs,
-                        },
-                    )
+                f"Invalid parameters: {'; '.join(validation_errs)}",
+                metadata={
+                    "tool_name": name,
+                    "validation_errors": validation_errs,
+                },
+            )
 
         invocations = ToolInvocation(
-                params,
-                cwd,
-                )
+            params,
+            cwd,
+        )
         try:
             result = await tool.execute(invocations)
         except Exception as e:
             logger.exception(f"Tool {name} raised unexpected error")
-            result = ToolResult.err_result(
+            result = (
+                ToolResult.err_result(
                     f"Internal Error: {str(e)}",
                     metadata={
-                        "tool_name", name,
-                        }
-                    ),
+                        "tool_name",
+                        name,
+                    },
+                ),
+            )
 
         return result
+
 
 def create_default_registry(config: Config) -> ToolRegistry:
     registery = ToolRegistry()

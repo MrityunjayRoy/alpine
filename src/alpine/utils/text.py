@@ -1,5 +1,6 @@
 import tiktoken
 
+
 def get_tokenizer(model: str):
     try:
         encoding = tiktoken.encoding_for_model(model)
@@ -8,22 +9,27 @@ def get_tokenizer(model: str):
         encoding = tiktoken.get_encoding("cl100k_base")
         return encoding.encode
 
+
 def count_token(text: str, model: str = "gpt-4") -> int:
     tokenizer = get_tokenizer(model)
 
     if tokenizer:
         return len(tokenizer(text))
-    
+
     return estimate_tokens(text)
+
 
 def estimate_tokens(text: str) -> int:
     return max(1, len(text) // 4)
 
-def truncate_text(text: str,
-                  max_token: int,
-                  model: str = 'gpt-4',
-                  suffix: str = '\n... [truncated]',
-                  preserve_lines: bool = True): 
+
+def truncate_text(
+    text: str,
+    max_token: int,
+    model: str = "gpt-4",
+    suffix: str = "\n... [truncated]",
+    preserve_lines: bool = True,
+):
     current_token = count_token(text, model)
     if current_token <= max_token:
         return text
@@ -40,7 +46,9 @@ def truncate_text(text: str,
         return _truncate_by_chars(text, target_tokens, suffix, model)
 
 
-def _truncate_by_lines(text: str, target_tokens: int, suffix: str, model: str = "gpt-4") -> str:
+def _truncate_by_lines(
+    text: str, target_tokens: int, suffix: str, model: str = "gpt-4"
+) -> str:
     lines = text.split("\n")
     result_lines: list[str] = []
     current_tokens = 0

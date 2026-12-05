@@ -35,7 +35,7 @@ class WriteFileTool(Tool):
 
         if not is_new_file:
             try:
-                old_content = path.read_text(encoding='utf-8')
+                old_content = path.read_text(encoding="utf-8")
             except:
                 pass
 
@@ -45,7 +45,7 @@ class WriteFileTool(Tool):
             elif not path.parent.exists():
                 f"Parent directory does not exists: {path.parent}"
 
-            path.write_text(params.content, encoding='utf-8')
+            path.write_text(params.content, encoding="utf-8")
 
             action = "created" if is_new_file else "Updated"
             line_count = len(params.content.splitlines())
@@ -59,11 +59,11 @@ class WriteFileTool(Tool):
                     is_new_file=is_new_file,
                 ),
                 metadata={
-                    'path': str(path),
-                    'is_new_file': is_new_file,
-                    'lines': line_count,
-                    'bytes': len(params.content.encode('utf-8'))
-                }
+                    "path": str(path),
+                    "is_new_file": is_new_file,
+                    "lines": line_count,
+                    "bytes": len(params.content.encode("utf-8")),
+                },
             )
         except OSError:
             return ToolResult.err_result("Error creating file!")
