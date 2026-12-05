@@ -50,20 +50,7 @@ class ShellTool(Tool):
 
     schema = ShellParams
 
-    def get_confirmation(self, invocation: ToolInvocation) -> ToolConfirmation | None:
-        params = ShellParams(**invocation.params)
-
-        for blocked in BLOCKED_COMMANDS:
-            if blocked in params.command:
-                return ToolConfirmation(
-                    tool_name=self.name,
-                    params=invocation.params,
-                    description=f"Execute (BLOCKED): {params.command}",
-                    command=params.command,
-                    is_dangerous=True,
-                )
-
-    def execute(self, invocation: ToolInvocation) -> ToolResult:
+    async def execute(self, invocation: ToolInvocation) -> ToolResult:
         params = ShellParams(**invocation.params)
 
         for blocked in BLOCKED_COMMANDS:
