@@ -6,6 +6,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from alpine.config.config import Config
 from pydantic import BaseModel, ValidationError
 from pydantic.json_schema import model_json_schema
 
@@ -60,6 +61,7 @@ class ToolResult:
 
     truncated: bool = False
     diff: FileDiff | None = None
+    exit_code: int | None = None
 
     @classmethod
     def err_result(
@@ -108,8 +110,8 @@ class Tool(abc.ABC):
     description: str = "Base Tool"
     kind: ToolType = ToolType.READ
 
-    def __init__(self) -> None:
-        pass
+    def __init__(self, config: Config) -> None:
+       self.config = config
 
     @property
     def schema(self) -> dict[str, Any] | type["BaseModel"]:

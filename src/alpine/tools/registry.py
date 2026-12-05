@@ -2,6 +2,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from alpine.config.config import Config
 from alpine.tools.base_tool import Tool, ToolInvocation, ToolResult
 from alpine.tools.builtin import get_all_builtin_tools
 
@@ -79,10 +80,10 @@ class ToolRegistry:
 
         return result
 
-def create_default_registry() -> ToolRegistry:
+def create_default_registry(config: Config) -> ToolRegistry:
     registery = ToolRegistry()
 
     for tool_class in get_all_builtin_tools():
-        registery.register(tool_class())
+        registery.register(tool_class(config))
 
     return registery
