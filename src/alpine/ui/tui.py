@@ -126,7 +126,7 @@ class TUI:
             "write_file": ["path", "create_directories", "content"],
             "edit": ["path", "replace_all", "old_string", "new_string"],
             "shell": ["command", "timeout", "cwd"],
-            "list_dir": ["path", "include_hidden"]
+            "list_dir": ["path", "include_hidden"],
         }
 
         preferred = _PREFERRED_ORDER.get(tool_name, [])
@@ -374,8 +374,8 @@ class TUI:
                 )
             )
         elif name == "list_dir":
-            entries = metadata.get('entries')
-            path = metadata.get('path')
+            entries = metadata.get("entries")
+            path = metadata.get("path")
 
             summary = []
             if isinstance(path, str):
@@ -400,6 +400,25 @@ class TUI:
                     word_wrap=True,
                 )
             )
+
+        else:
+            if error and not success:
+                blocks.append(Text(error, style="error"))
+
+            output_display = truncate_text(
+                output, self._max_block_token, self.config.model_name
+            )
+            if output_display.strip():
+                blocks.append(
+                    Syntax(
+                        output_display,
+                        "text",
+                        theme="monokai",
+                        word_wrap=True,
+                    )
+                )
+            else:
+                blocks.append(Text("(no output)", style="muted"))
 
         if truncated:
             blocks.append(Text("note: tool output was truncated", style="warning"))
