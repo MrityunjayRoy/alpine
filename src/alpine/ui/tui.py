@@ -126,6 +126,7 @@ class TUI:
             "write_file": ["path", "create_directories", "content"],
             "edit": ["path", "replace_all", "old_string", "new_string"],
             "shell": ["command", "timeout", "cwd"],
+            "list_dir": ["path", "include_hidden"]
         }
 
         preferred = _PREFERRED_ORDER.get(tool_name, [])
@@ -156,6 +157,10 @@ class TUI:
                 line_count = len(value.splitlines()) or 0
                 byte_count = len(value.encode("utf-8", errors="replace"))
                 value = f"[{line_count} lines * {byte_count} bytes]"
+
+            if isinstance(value, bool):
+                value = str(value)
+
             table.add_row(key, value)
 
         return table
@@ -354,6 +359,33 @@ class TUI:
 
             if exit_code is not None:
                 blocks.append(Text(f"exit_code={exit_code}", style="muted"))
+
+            output_display = truncate_text(
+                output,
+                self._max_block_token,
+                self.config.model_name,
+            )
+            blocks.append(
+                Syntax(
+                    output_display,
+                    "text",
+                    theme="monokai",
+                    word_wrap=True,
+                )
+            )
+        elif name == "list_dir":
+            entries = metadata.get('entries')
+            path = metadata.get('path')
+
+            summary = []
+            if isinstance(path, str):
+                summary.append(path)
+
+            if isinstance(entries, int):
+                summary.append(path)
+
+            if summary:
+                blocks.append(Text(" • ".join(summary), style="muted"))
 
             output_display = truncate_text(
                 output,
