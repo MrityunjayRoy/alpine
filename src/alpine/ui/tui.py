@@ -129,6 +129,7 @@ class TUI:
                 "list_dir": ["path", "include_hidden"],
                 "grep": ["path", "case_insensitive", "pattern"],
                 "glob": ["path", "pattern"],
+                "todo": ["action", "id", "content"],
                 }
 
         preferred = _PREFERRED_ORDER.get(tool_name, [])
@@ -388,6 +389,25 @@ class TUI:
 
             if summary:
                 blocks.append(Text(" • ".join(summary), style="muted"))
+
+            output_display = truncate_text(
+                    output,
+                    self._max_block_token,
+                    self.config.model_name,
+                    )
+            blocks.append(
+                    Syntax(
+                        output_display,
+                        "text",
+                        theme="monokai",
+                        word_wrap=True,
+                        )
+                    )
+
+        elif name == "todo" and success:
+            count = metadata.get("count")
+            if isinstance(count, int):
+                blocks.append(Text(f"{count} task(s)", style="muted"))
 
             output_display = truncate_text(
                     output,
