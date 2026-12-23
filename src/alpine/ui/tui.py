@@ -17,31 +17,31 @@ from alpine.utils.paths import display_path_rel_to_cwd
 from alpine.utils.text import truncate_text
 
 AGENT_THEME = Theme(
-    {
-        # General
-        "info": "cyan",
-        "warning": "yellow",
-        "error": "bright_red bold",
-        "success": "green",
-        "dim": "dim",
-        "muted": "grey50",
-        "border": "grey35",
-        "highlight": "bold cyan",
-        # Roles
-        "user": "bright_blue bold",
-        "assistant": "bright_white",
-        # Tools
-        "tool": "bright_magenta bold",
-        "tool.read": "cyan",
-        "tool.write": "yellow",
-        "tool.shell": "magenta",
-        "tool.network": "bright_blue",
-        "tool.memory": "green",
-        "tool.mcp": "bright_cyan",
-        # Code / blocks
-        "code": "white",
-    }
-)
+        {
+            # General
+            "info": "cyan",
+            "warning": "yellow",
+            "error": "bright_red bold",
+            "success": "green",
+            "dim": "dim",
+            "muted": "grey50",
+            "border": "grey35",
+            "highlight": "bold cyan",
+            # Roles
+            "user": "bright_blue bold",
+            "assistant": "bright_white",
+            # Tools
+            "tool": "bright_magenta bold",
+            "tool.read": "cyan",
+            "tool.write": "yellow",
+            "tool.shell": "magenta",
+            "tool.network": "bright_blue",
+            "tool.memory": "green",
+            "tool.mcp": "bright_cyan",
+            # Code / blocks
+            "code": "white",
+            }
+        )
 
 _console: Console | None = None
 
@@ -61,7 +61,7 @@ class TUI:
         self._tool_args_by_call_id: dict[str, dict[str, Any]] = {}
         self.config = config
         self.cwd = self.config.cwd
-        self._max_block_token: int = 240
+        self._max_block_token: int = 2400
 
     def begin_assistant(self) -> None:
         self.console.print()
@@ -78,21 +78,21 @@ class TUI:
 
     def print_welcome(self, title: str, lines: list[str]) -> None:
         logo = Text(
-            " █████╗ ██╗     ██████╗ ██╗███╗   ██╗███████╗\n"
-            "██╔══██╗██║     ██╔══██╗██║████╗  ██║██╔════╝\n"
-            "███████║██║     ██████╔╝██║██╔██╗ ██║█████╗  \n"
-            "██╔══██║██║     ██╔═══╝ ██║██║╚██╗██║██╔══╝  \n"
-            "██║  ██║███████╗██║     ██║██║ ╚████║███████╗\n"
-            "╚═╝  ╚═╝╚══════╝╚═╝     ╚═╝╚═╝  ╚═══╝╚══════╝",
-            style="bold bright_cyan",
-            justify="left",
-        )
+                " █████╗ ██╗     ██████╗ ██╗███╗   ██╗███████╗\n"
+                "██╔══██╗██║     ██╔══██╗██║████╗  ██║██╔════╝\n"
+                "███████║██║     ██████╔╝██║██╔██╗ ██║█████╗  \n"
+                "██╔══██║██║     ██╔═══╝ ██║██║╚██╗██║██╔══╝  \n"
+                "██║  ██║███████╗██║     ██║██║ ╚████║███████╗\n"
+                "╚═╝  ╚═╝╚══════╝╚═╝     ╚═╝╚═╝  ╚═══╝╚══════╝",
+                style="bold bright_cyan",
+                justify="left",
+                )
 
         subtitle = Text(
-            "━━━━━━━━━━  A L P I N E  ━━━━━━━━━━",
-            style="bold bright_green",
-            justify="left",
-        )
+                "━━━━━━━━━━  A L P I N E  ━━━━━━━━━━",
+                style="bold bright_green",
+                justify="left",
+                )
 
         content = Text()
         for line in lines:
@@ -101,20 +101,20 @@ class TUI:
 
         self.console.print()
         self.console.print(
-            Panel(
-                Group(
-                    Align.left(logo),
-                    Align.left(subtitle),
-                    Text(""),
-                    content,
-                ),
-                title=f"[bold bright_white] {title} [/]",
-                title_align="left",
-                border_style="bright_cyan",
-                box=box.DOUBLE,
-                padding=(1, 2),
-            )
-        )
+                Panel(
+                    Group(
+                        Align.left(logo),
+                        Align.left(subtitle),
+                        Text(""),
+                        content,
+                        ),
+                    title=f"[bold bright_white] {title} [/]",
+                    title_align="left",
+                    border_style="bright_cyan",
+                    box=box.DOUBLE,
+                    padding=(1, 2),
+                    )
+                )
         self.console.print()
 
     def _ordered_args(self, tool_name: str, args: dict[str, Any]) -> list[tuple]:
@@ -122,13 +122,14 @@ class TUI:
         TODO: Convert the preferred order key to an enum.
         """
         _PREFERRED_ORDER = {
-            "read_file": ["path", "offset", "limit"],
-            "write_file": ["path", "create_directories", "content"],
-            "edit": ["path", "replace_all", "old_string", "new_string"],
-            "shell": ["command", "timeout", "cwd"],
-            "list_dir": ["path", "include_hidden"],
-            "grep": ["path", "case_insensitive", "pattern"],
-        }
+                "read_file": ["path", "offset", "limit"],
+                "write_file": ["path", "create_directories", "content"],
+                "edit": ["path", "replace_all", "old_string", "new_string"],
+                "shell": ["command", "timeout", "cwd"],
+                "list_dir": ["path", "include_hidden"],
+                "grep": ["path", "case_insensitive", "pattern"],
+                "glob": ["path", "pattern"],
+                }
 
         preferred = _PREFERRED_ORDER.get(tool_name, [])
         ordered: list[tuple[str, Any]] = []
@@ -151,10 +152,10 @@ class TUI:
 
         for key, value in self._ordered_args(tool_name, args):
             if isinstance(value, str) and key in {
-                "content",
-                "old_string",
-                "new_string",
-            }:
+                    "content",
+                    "old_string",
+                    "new_string",
+                    }:
                 line_count = len(value.splitlines()) or 0
                 byte_count = len(value.encode("utf-8", errors="replace"))
                 value = f"[{line_count} lines * {byte_count} bytes]"
@@ -167,21 +168,21 @@ class TUI:
         return table
 
     def tool_call_start(
-        self,
-        call_id: str,
-        name: str,
-        tool_kind: str,
-        arguments: dict[str, Any],
-    ) -> None:
+            self,
+            call_id: str,
+            name: str,
+            tool_kind: str,
+            arguments: dict[str, Any],
+            ) -> None:
         self._tool_args_by_call_id[call_id] = arguments
         border_style = f"tool.{tool_kind}" if tool_kind else "tool"
 
         title = Text.assemble(
-            ("-> ", "muted"),
-            (name, "tool"),
-            ("  ", "muted"),
-            (f"#{call_id[:8]}", "muted"),
-        )
+                ("-> ", "muted"),
+                (name, "tool"),
+                ("  ", "muted"),
+                (f"#{call_id[:8]}", "muted"),
+                )
 
         display_args = dict(arguments)
         for key in ("path", "cwd"):
@@ -190,17 +191,17 @@ class TUI:
                 display_args[key] = str(display_path_rel_to_cwd(val, self.cwd))
 
         panel = Panel(
-            self._render_args_table(name, display_args)
-            if display_args
-            else Text("(no args)", style="muted"),
-            title=title,
-            title_align="left",
-            subtitle=Text("running", style="muted"),
-            subtitle_align="left",
-            border_style=border_style,
-            box=box.ROUNDED,
-            padding=(1, 2),
-        )
+                self._render_args_table(name, display_args)
+                if display_args
+                else Text("(no args)", style="muted"),
+                title=title,
+                title_align="left",
+                subtitle=Text("running", style="muted"),
+                subtitle_align="left",
+                border_style=border_style,
+                box=box.ROUNDED,
+                padding=(1, 2),
+                )
 
         self.console.print()
         self.console.print(panel)
@@ -244,57 +245,57 @@ class TUI:
             return "text"
         suffix = Path(path).suffix.lower()
         return {
-            ".py": "python",
-            ".js": "javascript",
-            ".jsx": "jsx",
-            ".ts": "typescript",
-            ".tsx": "tsx",
-            ".json": "json",
-            ".toml": "toml",
-            ".yaml": "yaml",
-            ".yml": "yaml",
-            ".md": "markdown",
-            ".sh": "bash",
-            ".bash": "bash",
-            ".zsh": "bash",
-            ".rs": "rust",
-            ".go": "go",
-            ".java": "java",
-            ".kt": "kotlin",
-            ".swift": "swift",
-            ".c": "c",
-            ".h": "c",
-            ".cpp": "cpp",
-            ".hpp": "cpp",
-            ".css": "css",
-            ".html": "html",
-            ".xml": "xml",
-            ".sql": "sql",
-        }.get(suffix, "text")
+                ".py": "python",
+                ".js": "javascript",
+                ".jsx": "jsx",
+                ".ts": "typescript",
+                ".tsx": "tsx",
+                ".json": "json",
+                ".toml": "toml",
+                ".yaml": "yaml",
+                ".yml": "yaml",
+                ".md": "markdown",
+                ".sh": "bash",
+                ".bash": "bash",
+                ".zsh": "bash",
+                ".rs": "rust",
+                ".go": "go",
+                ".java": "java",
+                ".kt": "kotlin",
+                ".swift": "swift",
+                ".c": "c",
+                ".h": "c",
+                ".cpp": "cpp",
+                ".hpp": "cpp",
+                ".css": "css",
+                ".html": "html",
+                ".xml": "xml",
+                ".sql": "sql",
+                }.get(suffix, "text")
 
     def tool_call_complete(
-        self,
-        call_id: str,
-        name: str,
-        tool_kind: str,
-        success: bool,
-        output: str,
-        error: str | None,
-        metadata: dict[str, Any] | None,
-        diff: str | None,
-        truncated: bool,
-        exit_code: int | None,
-    ) -> None:
+            self,
+            call_id: str,
+            name: str,
+            tool_kind: str,
+            success: bool,
+            output: str,
+            error: str | None,
+            metadata: dict[str, Any] | None,
+            diff: str | None,
+            truncated: bool,
+            exit_code: int | None,
+            ) -> None:
         border_style = f"tool.{tool_kind}" if tool_kind else "tool"
         status_icon = "" if success else "X"
         status_style = "success" if success else "error"
 
         title = Text.assemble(
-            (f"{status_icon}", f"{status_style}"),
-            (name, "tool"),
-            ("  ", "muted"),
-            (f"#{call_id[:8]}", "muted"),
-        )
+                (f"{status_icon}", f"{status_style}"),
+                (name, "tool"),
+                ("  ", "muted"),
+                (f"#{call_id[:8]}", "muted"),
+                )
 
         args = self._tool_args_by_call_id.get("call_id", {})
 
@@ -317,40 +318,40 @@ class TUI:
 
                 if shown_start and shown_end and total_line:
                     header_parts.append(
-                        f"lines {shown_start}-{shown_end} of {total_line}"
-                    )
+                            f"lines {shown_start}-{shown_end} of {total_line}"
+                            )
 
                 header = "".join(header_parts)
                 blocks.append(Text(header, style="muted"))
                 blocks.append(
-                    Syntax(
-                        text_lines,
-                        pl,
-                        theme="monokai",
-                        line_numbers=True,
-                        start_line=start_line,
-                        word_wrap=True,
-                    )
-                )
+                        Syntax(
+                            text_lines,
+                            pl,
+                            theme="monokai",
+                            line_numbers=True,
+                            start_line=start_line,
+                            word_wrap=True,
+                            )
+                        )
             else:
                 output_text = truncate_text(output, model="", max_token=240)
                 blocks.append(
-                    Syntax(
-                        output_text,
-                        "text",
-                        theme="monokai",
-                        word_wrap=False,
-                    )
-                )
+                        Syntax(
+                            output_text,
+                            "text",
+                            theme="monokai",
+                            word_wrap=False,
+                            )
+                        )
         elif name in {"write_file", "edit"} and success and diff:
             output_line = output.strip() if output.strip() else ""
             blocks.append(Text(output_line, style="muted"))
             diff_text = diff
             diff_display = truncate_text(
-                diff_text,
-                self._max_block_token,
-                self.config.model_name,
-            )
+                    diff_text,
+                    self._max_block_token,
+                    self.config.model_name,
+                    )
             blocks.append(Syntax(diff_display, "diff", theme="monokai"))
 
         elif name == "shell" and success:
@@ -362,18 +363,18 @@ class TUI:
                 blocks.append(Text(f"exit_code={exit_code}", style="muted"))
 
             output_display = truncate_text(
-                output,
-                self._max_block_token,
-                self.config.model_name,
-            )
+                    output,
+                    self._max_block_token,
+                    self.config.model_name,
+                    )
             blocks.append(
-                Syntax(
-                    output_display,
-                    "text",
-                    theme="monokai",
-                    word_wrap=True,
-                )
-            )
+                    Syntax(
+                        output_display,
+                        "text",
+                        theme="monokai",
+                        word_wrap=True,
+                        )
+                    )
         elif name == "list_dir" and success:
             entries = metadata.get("entries")
             path = metadata.get("path")
@@ -389,18 +390,18 @@ class TUI:
                 blocks.append(Text(" • ".join(summary), style="muted"))
 
             output_display = truncate_text(
-                output,
-                self._max_block_token,
-                self.config.model_name,
-            )
+                    output,
+                    self._max_block_token,
+                    self.config.model_name,
+                    )
             blocks.append(
-                Syntax(
-                    output_display,
-                    "text",
-                    theme="monokai",
-                    word_wrap=True,
-                )
-            )
+                    Syntax(
+                        output_display,
+                        "text",
+                        theme="monokai",
+                        word_wrap=True,
+                        )
+                    )
 
         elif name == "grep" and success:
             matches = metadata.get("matches")
@@ -428,22 +429,41 @@ class TUI:
                         )
                     )
 
+        elif name == "glob" and success:
+            matches = metadata.get("matches")
+            if isinstance(matches, int):
+                blocks.append(Text(f"{matches} matches", style="muted"))
+
+            output_display = truncate_text(
+                output,
+                self._max_block_token,
+                self.config.model_name,
+                )
+            blocks.append(
+                Syntax(
+                    output_display,
+                    "text",
+                    theme="monokai",
+                    word_wrap=True,
+                    )
+                )
+
         else:
             if error and not success:
                 blocks.append(Text(error, style="error"))
 
             output_display = truncate_text(
-                output, self._max_block_token, self.config.model_name
-            )
+                    output, self._max_block_token, self.config.model_name
+                    )
             if output_display.strip():
                 blocks.append(
-                    Syntax(
-                        output_display,
-                        "text",
-                        theme="monokai",
-                        word_wrap=True,
-                    )
-                )
+                        Syntax(
+                            output_display,
+                            "text",
+                            theme="monokai",
+                            word_wrap=True,
+                            )
+                        )
             else:
                 blocks.append(Text("(no output)", style="muted"))
 
@@ -451,15 +471,15 @@ class TUI:
             blocks.append(Text("note: tool output was truncated", style="warning"))
 
         panel = Panel(
-            Group(*blocks),
-            title=title,
-            title_align="left",
-            subtitle=Text("done" if success else "failed", style=status_style),
-            subtitle_align="left",
-            border_style=border_style,
-            box=box.ROUNDED,
-            padding=(1, 2),
-        )
+                Group(*blocks),
+                title=title,
+                title_align="left",
+                subtitle=Text("done" if success else "failed", style=status_style),
+                subtitle_align="left",
+                border_style=border_style,
+                box=box.ROUNDED,
+                padding=(1, 2),
+                )
 
         self.console.print()
         self.console.print(panel)

@@ -20,7 +20,7 @@ class GrepParams(BaseModel):
 
 
 class GrepTool(Tool):
-    name: str = "grep_tool"
+    name: str = "grep"
     description = "Search for a regex pattern in file contents. Returns matching lines with file paths and line numbers."
     kind = ToolType.READ
     schema = GrepParams
