@@ -5,8 +5,11 @@ from typing import Any
 from rich import box
 from rich.align import Align
 from rich.console import Console, Group
+from rich.live import Live
+from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.rule import Rule
+from rich.status import Status
 from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
@@ -62,19 +65,54 @@ class TUI:
         self.config = config
         self.cwd = self.config.cwd
         self._max_block_token: int = 2400
+        self._status: Status | None = None
+        self._live: Live | None = None
+        self._assistant_buffer: list[str] = []
+
+    def start_status(self, message: str = "Thinking...") -> None:
+        if self._status is None:
+            self._status = self.console.status(
+                f"[dim]{message}[/dim]", spinner="dots", spinner_style="bright_cyan"
+            )
+            self._status.start()
+        else:
+            self._status.update(f"[dim]{message}[/dim]")
+
+    def stop_status(self) -> None:
+        if self._status is not None:
+            self._status.stop()
+            self._status = None
 
     def begin_assistant(self) -> None:
+        self.stop_status()
         self.console.print()
-        self.console.print(Rule(Text("Assistant:", style="assistant")))
+        self.console.print(Rule(Text(" ◆ Alpine ", style="bold bright_cyan"), style="border"))
+        self._assistant_buffer = []
+        self._live = Live(
+            Markdown(""),
+            console=self.console,
+            refresh_per_second=12,
+            vertical_overflow="visible",
+        )
+        self._live.start()
         self._assitant_stream_open = True
 
     def end_assistant(self) -> None:
+        if self._live is not None:
+            self._live.update(Markdown("".join(self._assistant_buffer)))
+            self._live.stop()
+            self._live = None
+        self._assistant_buffer.clear()
         if self._assitant_stream_open:
             self.console.print()
         self._assitant_stream_open = False
 
     def stream_assistant_delta(self, content: str):
-        self.console.print(content, end="", markup=False)
+        self._assistant_buffer.append(content)
+        if self._live is not None:
+            self._live.update(Markdown("".join(self._assistant_buffer)))
+        else:
+            self.console.print(content, end="", markup=False)
 
     def print_welcome(self, title: str, lines: list[str]) -> None:
         logo = Text(
@@ -168,6 +206,28 @@ class TUI:
 
         return table
 
+    def print_error(self, message: str) -> None:
+        self.stop_status()
+        self.console.print(f"\n[error]Error: {message}[/error]")
+
+    def print_help(self) -> None:
+        table = Table(box=box.ROUNDED, border_style="border", show_header=False, padding=(0, 2))
+        table.add_column("Command", style="bold bright_cyan")
+        table.add_column("Description", style="white")
+        table.add_row("/help", "Show available commands")
+        table.add_row("/config", "Show current model and workspace configuration")
+        table.add_row("/clear", "Clear the terminal screen")
+        table.add_row("/exit", "Exit Alpine")
+        self.console.print(Panel(table, title="[bold]Commands[/bold]", border_style="border"))
+
+    def print_config(self) -> None:
+        table = Table(box=box.ROUNDED, border_style="border", show_header=False, padding=(0, 2))
+        table.add_column("Setting", style="bold cyan")
+        table.add_column("Value", style="white")
+        table.add_row("Model", str(self.config.model_name))
+        table.add_row("Working Dir", str(self.config.cwd))
+        self.console.print(Panel(table, title="[bold]Configuration[/bold]", border_style="border"))
+
     def tool_call_start(
             self,
             call_id: str,
@@ -175,6 +235,7 @@ class TUI:
             tool_kind: str,
             arguments: dict[str, Any],
             ) -> None:
+        self.stop_status()
         self._tool_args_by_call_id[call_id] = arguments
         border_style = f"tool.{tool_kind}" if tool_kind else "tool"
 
@@ -287,6 +348,7 @@ class TUI:
             truncated: bool,
             exit_code: int | None,
             ) -> None:
+        self.stop_status()
         border_style = f"tool.{tool_kind}" if tool_kind else "tool"
         status_icon = "" if success else "X"
         status_style = "success" if success else "error"
